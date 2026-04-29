@@ -2,7 +2,7 @@ from itertools import count
 from pathlib import Path
 
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
@@ -52,25 +52,25 @@ async def healthcheck() -> dict[str, str]:
 
 
 @app.post("/todos")
-async def create_todo(title: str = Form(...)) -> RedirectResponse:
+async def create_todo(title: str = Form(...)) -> Todo:
     normalized_title = title.strip()
     if not normalized_title:
         raise HTTPException(status_code=400, detail="Title cannot be empty")
 
     todo = Todo(id=next(todo_id_counter), title=normalized_title)
     todos.append(todo)
-    return RedirectResponse(url="/", status_code=303)
+    return todo
 
 
 @app.post("/todos/{todo_id}/toggle")
-async def toggle_todo(todo_id: int) -> RedirectResponse:
+async def toggle_todo(todo_id: int) -> Todo:
     todo = get_todo(todo_id)
     todo.completed = not todo.completed
-    return RedirectResponse(url="/", status_code=303)
+    return todo
 
 
 @app.post("/todos/{todo_id}/delete")
-async def delete_todo(todo_id: int) -> RedirectResponse:
+async def delete_todo(todo_id: int) -> dict[str, int | str]:
     todo = get_todo(todo_id)
     todos.remove(todo)
-    return RedirectResponse(url="/", status_code=303)
+    return {"status": "deleted", "id": todo_id}

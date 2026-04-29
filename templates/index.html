@@ -149,6 +149,11 @@
         color: var(--muted);
       }
 
+      .error {
+        margin: 0 0 1rem;
+        color: #991b1b;
+      }
+
       @media (max-width: 640px) {
         .content,
         .hero {
@@ -190,9 +195,10 @@
           />
           <button class="primary" type="submit">Add Task</button>
         </form>
+        <p class="error" hidden></p>
 
         {% if todos %}
-        <ul>
+        <ul id="todo-list">
           {% for todo in todos %}
           <li>
             <span class="todo-title {% if todo.completed %}done{% endif %}">
@@ -213,9 +219,162 @@
           {% endfor %}
         </ul>
         {% else %}
-        <p class="empty">No tasks yet. Add one to get started.</p>
+        <p class="empty" id="empty-state">No tasks yet. Add one to get started.</p>
         {% endif %}
       </section>
     </main>
+    <script>
+      const todoList = document.querySelector("#todo-list");
+      const content = document.querySelector(".content");
+      const addForm = document.querySelector(".add-form");
+      const errorBox = document.querySelector(".error");
+
+      function escapeHtml(value) {
+        return value
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#39;");
+      }
+
+      function showError(message) {
+        errorBox.textContent = message;
+        errorBox.hidden = false;
+      }
+
+      function clearError() {
+        errorBox.hidden = true;
+        errorBox.textContent = "";
+      }
+
+      function ensureList() {
+        let list = document.querySelector("#todo-list");
+        if (list) {
+          return list;
+        }
+
+        const emptyState = document.querySelector("#empty-state");
+        if (emptyState) {
+          emptyState.remove();
+        }
+
+        list = document.createElement("ul");
+        list.id = "todo-list";
+        content.appendChild(list);
+        return list;
+      }
+
+      function syncEmptyState() {
+        const list = document.querySelector("#todo-list");
+        const hasItems = list && list.children.length > 0;
+        let emptyState = document.querySelector("#empty-state");
+
+        if (hasItems) {
+          if (emptyState) {
+            emptyState.remove();
+          }
+          return;
+        }
+
+        if (!list && emptyState) {
+          return;
+        }
+
+        if (list && !hasItems) {
+          list.remove();
+        }
+
+        if (!emptyState) {
+          emptyState = document.createElement("p");
+          emptyState.id = "empty-state";
+          emptyState.className = "empty";
+          emptyState.textContent = "No tasks yet. Add one to get started.";
+          content.appendChild(emptyState);
+        }
+      }
+
+      function renderTodo(todo) {
+        return `
+          <li data-todo-id="${todo.id}">
+            <span class="todo-title ${todo.completed ? "done" : ""}">
+              ${escapeHtml(todo.title)}
+            </span>
+            <div class="actions">
+              <form action="/todos/${todo.id}/toggle" method="post">
+                <button class="secondary" type="submit">
+                  ${todo.completed ? "Undo" : "Done"}
+                </button>
+              </form>
+              <form action="/todos/${todo.id}/delete" method="post">
+                <button class="danger" type="submit">Delete</button>
+              </form>
+            </div>
+          </li>
+        `;
+      }
+
+      addForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        clearError();
+
+        const formData = new FormData(addForm);
+        const response = await fetch(addForm.action, {
+          method: "POST",
+          body: formData,
+        });
+
+        if (!response.ok) {
+          const payload = await response.json().catch(() => null);
+          showError(payload?.detail ?? "Unable to add task.");
+          return;
+        }
+
+        const todo = await response.json();
+        const list = ensureList();
+        list.insertAdjacentHTML("beforeend", renderTodo(todo));
+        addForm.reset();
+        syncEmptyState();
+      });
+
+      document.addEventListener("submit", async (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || form === addForm) {
+          return;
+        }
+
+        if (!form.action.includes("/toggle") && !form.action.includes("/delete")) {
+          return;
+        }
+
+        event.preventDefault();
+        clearError();
+
+        const response = await fetch(form.action, {
+          method: "POST",
+          body: new FormData(form),
+        });
+
+        if (!response.ok) {
+          const payload = await response.json().catch(() => null);
+          showError(payload?.detail ?? "Unable to update task.");
+          return;
+        }
+
+        const item = form.closest("li");
+        if (!item) {
+          return;
+        }
+
+        if (form.action.includes("/delete")) {
+          item.remove();
+          syncEmptyState();
+          return;
+        }
+
+        const todo = await response.json();
+        item.outerHTML = renderTodo(todo);
+      });
+    </script>
   </body>
 </html>
