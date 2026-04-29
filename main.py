@@ -6,7 +6,6 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
@@ -42,6 +41,11 @@ async def index(request: Request) -> HTMLResponse:
     )
 
 
+@app.get("/todos")
+async def list_todos() -> list[Todo]:
+    return todos
+
+
 @app.get("/health")
 async def healthcheck() -> dict[str, str]:
     return {"status": "ok"}
@@ -53,7 +57,8 @@ async def create_todo(title: str = Form(...)) -> RedirectResponse:
     if not normalized_title:
         raise HTTPException(status_code=400, detail="Title cannot be empty")
 
-    todos.append(Todo(id=next(todo_id_counter), title=normalized_title))
+    todo = Todo(id=next(todo_id_counter), title=normalized_title)
+    todos.append(todo)
     return RedirectResponse(url="/", status_code=303)
 
 
