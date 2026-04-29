@@ -11,7 +11,7 @@
 
 ```bash
 uv sync
-uv run uvicorn main:app --reload
+uv run fastapi dev
 ```
 
 開啟 <http://127.0.0.1:8000> 即可看到 Todo List 頁面。
